@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拆钉工坊 · 关卡编辑器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23f2a03d'/%3E%3Ccircle cx='24' cy='15' r='8.5' fill='%23fff3e0' stroke='%232c1a06' stroke-width='2'/%3E%3Cpath d='M24 23v18' stroke='%232c1a06' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M15.5 15h17' stroke='%232c1a06' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-select" viewBox="0 0 24 24"><path d="M5 3l7.5 17 2.6-7.1 7.1-2.6L5 3z"/></symbol>
+  <symbol id="i-plank" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="2"/><path d="M5.5 12h4M13 10.5h5"/></symbol>
+  <symbol id="i-nail" viewBox="0 0 24 24"><circle cx="12" cy="6.5" r="3.2"/><path d="M12 9.7v10.8"/><path d="M9.5 6.5h5"/></symbol>
+  <symbol id="i-anchor" viewBox="0 0 24 24"><path d="M3 8h18M3 12.5h18M5 17h14"/><path d="M6 8v9M18 8v9"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8.2 19.5H21M4.6 14.7L14.3 5a2.2 2.2 0 013.1 0l2.6 2.6a2.2 2.2 0 010 3.1l-8.3 8.3a2.2 2.2 0 01-3.1 0l-4-4a2.2 2.2 0 010-3.1z"/><path d="M10 8l6.5 6.5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H9"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H15"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h8"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.8A.8.8 0 019.8 4h4.4a.8.8 0 01.8.8V7M6.5 7l.9 12a2 2 0 002 1.9h5.2a2 2 0 002-1.9l.9-12"/><path d="M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5-10-6.5z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4.5 19.5h15"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 014.8.9c0 1.7-2.4 2.1-2.4 3.8"/><circle cx="12" cy="17.2" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 101.9-5L4 9.5"/><path d="M4 4.5v5h5"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 4H5v16h5"/><path d="M15 8l4 4-4 4M9.5 12H19"/></symbol>
+  <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"/></symbol>
+  <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 015.5 4H9M15 4h3.5A1.5 1.5 0 0120 5.5V9M20 15v3.5a1.5 1.5 0 01-1.5 1.5H15M9 20H5.5A1.5 1.5 0 014 18.5V15"/></symbol>
+  <symbol id="i-nail-mark" viewBox="0 0 48 48"><circle cx="24" cy="15" r="8.5"/><path d="M24 23v17" stroke-width="5"/><path d="M15.5 15h17" stroke-width="2.4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="6.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="17.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="17.5" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><path d="M17 3a2.83 2.83 0 014 4L7.5 20.5 2 22l1.5-5.5L17 3z"/><path d="M15 5l4 4"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3c2 0 3.4.9 4.6 2.7l2.6 4.2c1.2 1.9 2.7 3.1 4.8 3.1h3"/><path d="M3 17h3c1.5 0 2.7-.6 3.6-1.6"/><path d="M14.4 8.4C15.4 7.5 16.5 7 17.8 7H21"/><path d="M18.2 4.2L21 7l-2.8 2.8"/><path d="M18.2 14.2L21 17l-2.8 2.8"/></symbol>
+  <symbol id="i-broom" viewBox="0 0 24 24"><path d="M20 4l-7.2 7.2"/><path d="M10.3 9.5l4.2 4.2-2.7 5.7-6.6 1 1-6.6 4.1-4.3z"/><path d="M8.3 14.6l2.3 2.3M6.9 16.3l1.9 1.9"/></symbol>
+  <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/><path d="M9 9l3 3M15 9l-3 3M9 15l3-3M15 15l-3-3"/></symbol>
+</svg>
+
+<div id="app" class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 48 48" class="logonail"><use href="#i-nail-mark"/></svg>
+      </div>
+      <div class="brand-text">
+        <h1>拆钉工坊</h1>
+        <span>NAIL&nbsp;PUZZLE&nbsp;EDITOR</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="level-bar">
+      <span class="field-label">关卡</span>
+      <div class="select-wrap">
+        <select id="levelSelect" aria-label="选择关卡"></select>
+        <svg class="icon select-chevron"><use href="#i-chevron"/></svg>
+      </div>
+      <button id="btnNewLevel" class="icon-btn" title="新建关卡">
+        <svg class="icon"><use href="#i-plus"/></svg>
+      </button>
+      <button id="btnDupLevel" class="icon-btn" title="复制当前关卡">
+        <svg class="icon"><use href="#i-copy"/></svg>
+      </button>
+      <button id="btnDelLevel" class="icon-btn" title="删除当前关卡">
+        <svg class="icon"><use href="#i-trash"/></svg>
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <span class="save-chip" id="saveChip"><i></i><span id="saveChipText">已保存</span></span>
+      <button id="btnUndo" class="icon-btn" title="撤销（Ctrl+Z）">
+        <svg class="icon"><use href="#i-undo"/></svg>
+      </button>
+      <button id="btnRedo" class="icon-btn" title="重做（Ctrl+Shift+Z）">
+        <svg class="icon"><use href="#i-redo"/></svg>
+      </button>
+      <div class="divider"></div>
+      <button id="btnImport" class="ghost-btn">
+        <svg class="icon"><use href="#i-upload"/></svg>导入
+      </button>
+      <div class="menu-wrap">
+        <button id="btnExport" class="ghost-btn">
+          <svg class="icon"><use href="#i-download"/></svg>导出
+          <svg class="icon icon-sm"><use href="#i-chevron"/></svg>
+        </button>
+        <div id="exportMenu" class="menu hidden">
+          <button data-export="json">
+            <span>项目 JSON</span><small>全部关卡，可再次导入</small>
+          </button>
+          <button data-export="js">
+            <span>levels.js</span><small>游戏端直接引用</small>
+          </button>
+          <hr>
+          <button data-export="current">
+            <span>仅当前关卡 JSON</span><small>单关数据</small>
+          </button>
+        </div>
+      </div>
+      <button id="btnPlay" class="play-btn">
+        <svg class="icon"><use href="#i-play"/></svg>试玩
+      </button>
+      <button id="btnHelp" class="icon-btn help-btn" title="帮助与快捷键">
+        <svg class="icon"><use href="#i-help"/></svg>
+      </button>
+      <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <div class="main">
+
+    <aside class="toolbar" id="toolbar">
+      <div class="tool-group">
+        <button class="tool active" data-tool="select" title="选择 / 移动（V）">
+          <span class="tool-ico"><svg class="icon"><use href="#i-select"/></svg></span>
+          <span class="tool-name">选择</span>
+          <span class="tool-key">V</span>
+        </button>
+        <button class="tool" data-tool="plank" title="木板（R）">
+          <span class="tool-ico"><svg class="icon"><use href="#i-plank"/></svg></span>
+          <span class="tool-name">木板</span>
+          <span class="tool-key">R</span>
+        </button>
+        <button class="tool" data-tool="nail" title="钉子（N）">
+          <span class="tool-ico"><svg class="icon"><use href="#i-nail"/></svg></span>
+          <span class="tool-name">钉子</span>
+          <span class="tool-key">N</span>
+        </button>
+        <button class="tool" data-tool="anchor" title="固定平台（S）">
+          <span class="tool-ico"><svg class="icon"><use href="#i-anchor"/></svg></span>
+          <span class="tool-name">平台</span>
+          <span class="tool-key">S</span>
+        </button>
+        <button class="tool" data-tool="eraser" title="擦除（E）">
+          <span class="tool-ico"><svg class="icon"><use href="#i-eraser"/></svg></span>
+          <span class="tool-name">擦除</span>
+          <span class="tool-key">E</span>
+        </button>
+      </div>
+      <div class="toolbar-bottom">
+        <button id="btnFitTool" class="icon-btn" title="适应画布（双击画布空白处也可）">
+          <svg class="icon"><use href="#i-fit"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <section class="stage" id="stage">
+      <canvas id="canvas"></canvas>
+
+      <div class="empty-hint" id="emptyHint">
+        <div class="empty-card">
+          <div class="empty-nail"><svg viewBox="0 0 48 48"><use href="#i-nail-mark"/></svg></div>
+          <h2>从一块木板开始</h2>
+          <p>选择左侧「木板」拖拽绘制，<br>再用「钉子」把它钉在画布上。</p>
+          <div class="empty-steps">
+            <span><b>1</b> 摆部件</span><span><b>2</b> 钉钉子</span><span><b>3</b> 试玩</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="play-hud hidden" id="playHud">
+        <button id="btnExitPlay" class="hud-btn">
+          <svg class="icon"><use href="#i-exit"/></svg>返回编辑
+        </button>
+        <span class="hud-sep"></span>
+        <span class="hud-chip">钉子剩余 <b id="hudNails">0</b></span>
+        <span class="hud-chip">用时 <b id="hudTime">0:00</b></span>
+        <span class="hud-sep"></span>
+        <button id="btnResetPlay" class="hud-btn">
+          <svg class="icon"><use href="#i-reset"/></svg>重置
+        </button>
+      </div>
+
+      <div class="play-tools hidden" id="playTools" role="group" aria-label="试玩道具（每局各 1 次）">
+        <button type="button" class="tool-item" id="btnToolReroll" title="道具①：把盘上剩下的钉子颜色全部随机重排一遍（仍然保证每种颜色是 3 枚一组）">
+          <svg class="icon"><use href="#i-shuffle"/></svg>
+          <span class="pt-name">随机颜色</span>
+          <span class="pt-count" id="cntToolReroll">×1</span>
+        </button>
+        <button type="button" class="tool-item" id="btnToolClear" title="道具②：清空 5 个自由额外采集槽里的钉子（清掉的钉子直接消失；同时清掉盘上同色的零头钉子，保持每色 3 枚一组）">
+          <svg class="icon"><use href="#i-broom"/></svg>
+          <span class="pt-name">清理额外槽</span>
+          <span class="pt-count" id="cntToolClear">×1</span>
+        </button>
+        <button type="button" class="tool-item" id="btnToolShrink" title="道具③：把盘上钉子的钉帽暂时缩小到原来的 1/2（只影响显示、点击范围和遮挡判定，不影响钉子与木板的固定关系）；取走下一枚钉子后效果结束，其余钉子恢复原大小">
+          <svg class="icon"><use href="#i-shrink"/></svg>
+          <span class="pt-name">钉子缩小</span>
+          <span class="pt-count" id="cntToolShrink">×1</span>
+        </button>
+      </div>
+
+      <div class="win-card hidden" id="winCard">
+        <div class="win-inner">
+          <div class="win-badge"><svg class="icon"><use id="winBadgeUse" href="#i-check"/></svg></div>
+          <h2 id="winTitle">全部拆完！</h2>
+          <p class="win-sub" id="winSub">这块板子，干净利落。</p>
+          <div class="win-stats">
+            <div><span>用时</span><b id="winTime">0:00</b></div>
+            <div><span>拔钉</span><b id="winNails">0 枚</b></div>
+          </div>
+          <p class="win-note hidden" id="winNote"></p>
+          <div class="win-actions">
+            <button id="btnWinAgain" class="play-btn">再玩一次</button>
+            <button id="btnWinExit" class="ghost-btn">返回编辑</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="zoom-controls">
+        <button id="btnZoomOut" class="zoom-btn" title="缩小">
+          <svg class="icon"><use href="#i-zoom-out"/></svg>
+        </button>
+        <button id="btnZoomReset" class="zoom-value" title="适应画布"><span id="zoomText">100%</span></button>
+        <button id="btnZoomIn" class="zoom-btn" title="放大">
+          <svg class="icon"><use href="#i-zoom-in"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <aside class="panel" id="panel">
+      <div class="panel-scroll">
+
+        <section class="panel-section hidden" id="selectionSection">
+          <div class="panel-head">
+            <h3>选中对象</h3>
+            <span class="type-badge" id="selTypeBadge">木板</span>
+          </div>
+          <div id="propFields"></div>
+        </section>
+
+        <section class="panel-section hidden" id="shapeSection">
+          <div class="panel-head">
+            <h3>木板形状</h3>
+            <button id="btnOpenBoard" class="mini-btn accent-mini" title="打开画板，自绘任意形状的木板">
+              <svg class="icon"><use href="#i-board"/></svg>画板
+            </button>
+          </div>
+          <div class="shape-grid" id="shapeGrid"></div>
+          <p class="panel-note" id="shapeNote">点选形状后，在画布上拖动或单击即可画出对应形状的木板；点「画板」可自绘任意形状。</p>
+        </section>
+
+        <section class="panel-section" id="layerSection">
+          <div class="panel-head">
+            <h3>图层</h3>
+            <span class="layer-count-badge" id="layerCountBadge">共 1 层</span>
+            <button id="btnAddLayer" class="mini-btn" title="在最上方新建一层">
+              <svg class="icon"><use href="#i-plus"/></svg>新建层
+            </button>
+          </div>
+          <div class="layer-list" id="layerList"></div>
+          <div class="layer-view-row">
+            <span class="field-label">参照显示</span>
+            <div class="seg" id="showDirSeg" role="group" aria-label="参照层方向">
+              <button type="button" data-dir="below" class="active">下方</button>
+              <button type="button" data-dir="above">上方</button>
+            </div>
+            <input id="inpShowN" class="text-input show-n-input" type="number" min="0" max="8" step="1" value="1" aria-label="显示的参照层数">
+            <span class="show-n-unit">层</span>
+          </div>
+          <p class="panel-note" id="layerNote">点击「＋ 新建层」增加一层。多层时木板为半透明材质，可透过上层看到下层；上下参照层不可编辑。</p>
+        </section>
+
+        <section class="panel-section" id="collectorSection">
+          <div class="panel-head">
+            <h3>采集器颜色</h3>
+            <span class="ctl-count-badge" id="ctlCountBadge">未配置 · 纯随机</span>
+            <button id="btnAddRule" class="mini-btn" title="按游玩阶段添加采集器选色规则">
+              <svg class="icon"><use href="#i-plus"/></svg>规则
+            </button>
+          </div>
+          <div class="ctl-check hidden" id="ctlTriple"></div>
+          <div class="ctl-stages" id="ctlStages"></div>
+          <div class="ctl-rules" id="ctlRules"></div>
+          <p class="panel-note" id="ctlNote">阶段按游玩顺序排列：最上层最先拆，是阶段 1。每次生成采集器颜色时先统计当前阶段各色钉子的剩余数量，再按规则与概率选色（靠前的规则优先）。阶段 1 用「最多钉子」时，开局先分出一个 3 的倍数枚的主色（≥6 枚，可点击的钉子不足 6 枚时全部同色），两只采集器都用它，保证开局能消掉两只采集器。所有钉子的颜色都按「3 枚一组」分配：每种颜色的钉子总数都是 3 的倍数，总钉子数也要是 3 的倍数，这样最后一枚钉子放进采集器时会刚好把它填满，然后结束本关过关。</p>
+
+          <div class="ctl-sub">
+            <div class="ctl-sub-head">
+              <span class="ctl-sub-title">每层出现颜色数</span>
+              <span class="ctl-count-badge" id="ctlLimitBadge">不限制</span>
+              <button id="btnAddLimit" class="mini-btn" title="限制前 N 个阶段里钉子一共出现几种颜色">
+                <svg class="icon"><use href="#i-plus"/></svg>限制
+              </button>
+            </div>
+            <div class="ctl-limits" id="ctlLimits"></div>
+            <p class="panel-note" id="ctlLimitNote">控制每个阶段钉子的颜色种类数，用来调难度。「前 N 个阶段最多 k 种颜色」是累计上限：比如「前 4 个阶段最多 5 种、前 6 个阶段最多 6 种」，就是阶段 1～4 一共只出现 5 种颜色，阶段 5～6 才加入第 6 种，之后默认 7 种全开。试玩时把 7 种颜色随机排成顺序，每个阶段只用前 k 种（只会按顺序解锁新颜色）；多条限制同时覆盖某个阶段时取最严的一条。</p>
+          </div>
+        </section>
+
+        <section class="panel-section" id="levelSection">
+          <div class="panel-head">
+            <h3>关卡设置</h3>
+            <button id="btnFitView" class="mini-btn" title="适应视图">居中</button>
+          </div>
+
+          <label class="field">
+            <span class="field-label">关卡名称</span>
+            <input id="inpName" class="text-input" type="text" maxlength="30" spellcheck="false">
+          </label>
+
+          <label class="field">
+            <span class="field-label">胜利条件</span>
+            <div class="select-wrap full">
+              <select id="inpWinMode">
+                <option value="drop">拆光钉子，且全部落入回收线</option>
+                <option value="nails">拆光全部钉子</option>
+              </select>
+              <svg class="icon select-chevron"><use href="#i-chevron"/></svg>
+            </div>
+          </label>
+
+          <div class="field">
+            <span class="field-label">重力 <em id="gravVal">1.0×</em></span>
+            <input id="inpGravity" type="range" min="0.3" max="3" step="0.1" value="1">
+          </div>
+
+          <div class="field">
+            <span class="field-label">钉子大小 <em id="nailScaleVal">1.0×</em></span>
+            <input id="inpNailScale" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="钉子大小倍率">
+          </div>
+
+          <div class="field">
+            <span class="field-label">木板不透明度 <em id="plankAlphaVal">72%</em></span>
+            <input id="inpPlankAlpha" type="range" min="0.3" max="0.95" step="0.01" value="0.72" aria-label="木板不透明度" title="全局显示设置，编辑器和试玩同时生效（自动保存）">
+          </div>
+
+          <div class="field">
+            <span class="field-label">木板轮廓粗细 <em id="plankOutlineVal">1.3px</em></span>
+            <input id="inpPlankOutline" type="range" min="0" max="4" step="0.1" value="1.3" aria-label="木板轮廓粗细" title="木板边缘描边线粗细（屏幕像素），0 = 不画描边（全局显示设置，编辑器和试玩同时生效，自动保存）">
+          </div>
+
+          <div class="field">
+            <div class="pal-label-row">
+              <span class="field-label">试玩木板配色 <em id="plankPaletteVal">8 种颜色 · 默认</em></span>
+              <button type="button" class="mini-btn pal-reset" id="btnPlankPaletteReset" title="恢复默认的 8 个糖果色">恢复默认</button>
+            </div>
+            <div class="palette-swatches" id="plankPaletteRow" role="group" aria-label="试玩木板配色"></div>
+            <p class="palette-hint" id="plankPaletteHint">点色块用拾色器改成任意颜色，「＋」添加新颜色（1～12 种），由「×」移除。试玩时每层木板从这些颜色里随机取色：同一层同色，并尽量避开上下 4 层；只保留 1 种颜色，整关木板都会是这个颜色。</p>
+          </div>
+
+          <div class="field-row" id="clearYRow">
+            <label class="field">
+              <span class="field-label">回收线 Y</span>
+              <input id="inpClearY" class="text-input" type="number" step="5">
+            </label>
+            <label class="field">
+              <span class="field-label">网格</span>
+              <input id="inpGrid" class="text-input" type="number" min="4" max="80" step="1">
+            </label>
+          </div>
+
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">画布宽</span>
+              <input id="inpWidth" class="text-input" type="number" min="360" max="4000" step="10">
+            </label>
+            <label class="field">
+              <span class="field-label">画布高</span>
+              <input id="inpHeight" class="text-input" type="number" min="360" max="4000" step="10">
+            </label>
+          </div>
+
+          <label class="check-row">
+            <input id="inpSnap" type="checkbox" checked>
+            <span class="checkmark"></span>
+            <span>网格吸附</span>
+            <kbd>G</kbd>
+          </label>
+
+          <div class="panel-tip" id="levelTip">
+            <svg class="icon"><use href="#i-help"/></svg>
+            <span>提示：钉子只作用于所在图层。只钉住一块木板时相当于把它固定在画布上；压住同层多块木板或平台时把它们连在一起。钉帽被上层木板 / 平台 / 钉子盖住一部分就点不到，只有完全露出来的钉子才能点击。「钉子大小」会按倍率缩放所有钉子的钉帽（0.5×～2.0×）。</span>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <div class="panel-head">
+            <h3>工程</h3>
+          </div>
+          <div class="panel-actions">
+            <button id="btnExport2" class="ghost-btn grow">
+              <svg class="icon"><use href="#i-download"/></svg>导出全部
+            </button>
+            <button id="btnImport2" class="ghost-btn grow">
+              <svg class="icon"><use href="#i-upload"/></svg>导入
+            </button>
+          </div>
+          <p class="panel-note" id="storageNote">关卡自动保存在浏览器本地。</p>
+        </section>
+
+      </div>
+    </aside>
+  </div>
+
+  <footer class="statusbar">
+    <div class="status-left">
+      <span id="toolHint">点击选择 · 拖动移动 · Shift 加选 · 空白处拖框选</span>
+    </div>
+    <div class="status-right">
+      <span class="coord" id="coordText">x 0&nbsp;&nbsp;y 0</span>
+      <span class="status-dot"></span>
+      <span id="countText">木板 0 · 平台 0 · 钉子 0</span>
+      <span class="status-dot"></span>
+      <span id="playStateText">编辑模式</span>
+    </div>
+  </footer>
+
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<div class="modal-overlay hidden" id="helpModal">
+  <div class="modal modal-help">
+    <div class="modal-head">
+      <div>
+        <h2>拆钉工坊 · 使用指南</h2>
+        <p class="modal-sub">三步做一个能玩的拔钉关卡</p>
+      </div>
+      <button class="icon-btn modal-close" data-close="helpModal">
+        <svg class="icon"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="help-steps">
+        <div class="help-step">
+          <span class="help-num">1</span>
+          <h4>画出部件</h4>
+          <p>画布默认竖屏 720 × 1280。用「木板」拖拽或单击画出会掉落的木片（半透明材质），内置 12 种标准形状可选（矩形、三角、圆、半圆，以及花朵、四角星、月牙、沙漏、五角星、梅花、葫芦、闪电），也可以点「画板」自绘任意形状并存入形状库——自由手绘时会自动去抖、平滑曲线、校直直线，歪歪扭扭的线条也能变成顺滑的骨形、苹果这类轮廓。同一层的木板不能重叠：压到同层木板时预览会变红，也放不下去。用「平台」画出固定不动的立柱或横梁。右侧「图层」可新建多层，点击图层卡片切换编辑层，上下参照层只做透视参考、不可编辑。「关卡设置」里可以调节重力、钉子大小（0.5×～2.0×，缩放所有钉子的钉帽并影响钉住范围）、回收线等参数；「木板不透明度 / 木板轮廓粗细」是全局显示设置（只影响观感，编辑器和试玩同时生效并自动保存）；选中木板或平台后，属性面板的颜色区点「＋」彩虹色块可以打开拾色器自选任意颜色；「试玩木板配色」里每块色板也能用拾色器改色、添加或移除。</p>
+        </div>
+        <div class="help-step">
+          <span class="help-num">2</span>
+          <h4>钉上钉子</h4>
+          <p>钉子只作用于所在图层：只钉住一块木板时相当于把它固定在画布上；压住同层多块木板或平台时把它们连在一起。不同图层之间不会互相钉住，也不会互相碰撞；试玩时只有钉帽完全露出来的钉子才能点击——被上层木板 / 平台 / 钉子盖住一部分就点不到。</p>
+        </div>
+        <div class="help-step">
+          <span class="help-num">3</span>
+          <h4>试玩调优</h4>
+          <p>点右上角「试玩」进入物理模拟，钉子有七种颜色：顶部两个采集器各有 3 个槽位，点击与采集器同色的钉子会被收进去，其他颜色进入下方 5 个额外采集槽。集满 3 枚同色钉子后该采集器会刷新成新颜色，额外槽里对应的钉子会自动转入新采集器；一旦 5 个额外采集槽全部被占满，立即判定通关失败（不会再靠刷新采集器颜色来救场）。每局试玩底部有三个道具，各能用 1 次：①「随机颜色」把盘上剩下的钉子颜色全部随机重排一遍；②「清理额外槽」清空 5 个额外采集槽里的钉子：清掉的钉子直接消失；为保证剩下的钉子依然「每色 3 枚一组」，某种颜色被清掉了凑不成组的零头时，盘上同色的零头钉子也会一并清掉（盘上同色钉子不够清时改为自动重排盘上颜色补齐），所以用过道具后最后一枚钉子仍然刚好填满最后一只采集器；③「钉子缩小」把钉子的钉帽缩小到原来的 1/2（只影响显示、点击范围和遮挡判定，不影响钉子与木板的固定关系），效果只维持到下一枚钉子离开棋盘——取走任意一枚钉子（拔掉、随板回收或被道具清掉）后，其余钉子立刻恢复原来的大小。所有钉子的颜色都按「3 枚一组」分配——每种颜色的钉子总数都是 3 的倍数（总钉子数也要是 3 的倍数，面板会校验并提示），所以最后一枚钉子放进采集器时刚好把它填满，然后结束本关过关。右侧「采集器颜色」面板可配置选色规则来调难度：按游玩阶段（最上层最先拆 = 阶段 1，可设「阶段几～几」的范围）设置「策略 + 概率」——「最多钉子」统计当前阶段各色钉子的剩余数量并取最多的颜色（有 &gt;6 枚的颜色时优先选它，两只采集器可同色），「按数量加权」按各色数量成正比随机（两只采集器尽量不同色）；概率表示每次生成按规则选色的机会，其余概率纯随机。阶段 1 开启「最多钉子」时，代码会给阶段 1 开局可点击的钉子先分出一个 3 的倍数枚的主色（≥6 枚就能消掉两只采集器，≥9 枚时满足 &gt;6 保底；可点击 6～8 枚时先分 6 枚），保证开局必定有与采集器匹配的同色钉子；两只同色采集器会先填满一只再填下一只，所以 6 枚同色钉子就能消掉两只采集器。同一面板的「每层出现颜色数」可设置「前 N 个阶段最多 k 种颜色」的累计上限（如前 4 个阶段最多 5 种、前 6 个阶段最多 6 种）：试玩时 7 种颜色随机排序，阶段 s 只用前 k 种，颜色随阶段推进依次解锁，多条限制同时覆盖时取最严的一条。试玩时棋盘最底层有一块圆形的「底板」：在底板上按住并滑动，底板连同它上面的平台、钉子以及被钉子钉住的木板就会一起绕棋盘中心转动；只按一下不滑就松手仍然是拔钉子（按在钉子上直接滑动则是转动底板，不会误拔那枚钉子）。纸面、回收线、采集器和整个界面始终保持正立不动，画面大小也不会随角度改变。重力始终竖直向下，所以木板被钉子带着转过去之后会在重力作用下绕钉子改变角度、继续摆动。底板外沿有刻度和朝上的箭头，转动时底板下沿会显示当前角度，松手即停；点「重置」可复位本局（角度也归零）。「回收线」固定在纸面上不跟着转：掉落模式要让木板落进回收区，可以把木板转到回收区上方让它落进去，或者转回原方向再从下方掉落。试玩时从上到下只正常显示 4 个还有钉子的层，第 5 个这样的层以灰色剪影预告（不可点击），再往下的层隐藏；上面一整层的钉子拔光后，剪影层自动变成正常图层，后面的下一层补上剪影。木板的颜色每局自动随机生成：同一层的木板颜色一致，并且和它上下各 4 层的颜色都不重复（从关卡设置的「试玩木板配色」里随机挑——默认是 8 个糖果色，可以用拾色器改成任意颜色、增删到 1～12 种；每次进入试玩 / 重置都会重新随机），编辑里的木板颜色只在编辑器中显示。</p>
+        </div>
+      </div>
+
+      <div class="help-grid">
+        <div>
+          <h4 class="help-h">画布操作</h4>
+          <ul class="key-list">
+            <li><span>选择 / 移动</span><kbd>V</kbd></li>
+            <li><span>木板 / 钉子 / 平台 / 擦除</span><kbd>R N S E</kbd></li>
+            <li><span>平移画布</span><kbd>空格拖拽 / 中键</kbd></li>
+            <li><span>缩放画布</span><kbd>滚轮</kbd></li>
+            <li><span>适应画布</span><kbd>双击空白处</kbd></li>
+            <li><span>取消选择 / 关闭弹层</span><kbd>Esc</kbd></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="help-h">编辑操作</h4>
+          <ul class="key-list">
+            <li><span>撤销 / 重做</span><kbd>Ctrl+Z / Ctrl+Shift+Z</kbd></li>
+            <li><span>复制选中对象</span><kbd>Ctrl+D</kbd></li>
+            <li><span>删除选中对象</span><kbd>Delete</kbd></li>
+            <li><span>微调位置</span><kbd>方向键</kbd></li>
+            <li><span>按网格微调</span><kbd>Shift+方向键</kbd></li>
+            <li><span>开关网格吸附</span><kbd>G</kbd></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="help-note">
+        <h4 class="help-h">关于数据</h4>
+        <p>「导出」可选择完整项目 JSON，或生成游戏端可直接引用的 <code>levels.js</code>（挂载到 <code>window.NAIL_LEVELS</code>）。所有数据都是纯 JSON，方便接你自己的引擎。</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <label class="check-row small">
+        <input type="checkbox" id="helpDontShow">
+        <span class="checkmark"></span>
+        <span>下次不再自动显示</span>
+      </label>
+      <button class="play-btn" data-close="helpModal">开始创作</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="boardModal">
+  <div class="modal modal-board">
+    <div class="modal-head">
+      <div>
+        <h2>木板画板</h2>
+        <p class="modal-sub">画出任意形状的木板，保存后会出现在「木板形状」选择界面</p>
+      </div>
+      <button class="icon-btn modal-close" id="btnBoardClose" title="关闭（Esc）">
+        <svg class="icon"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="modal-body board-body">
+      <div class="board-toolbar">
+        <div class="seg" id="boardModeSeg" role="group" aria-label="绘制方式">
+          <button type="button" data-mode="poly" class="active">逐点绘制</button>
+          <button type="button" data-mode="free" title="按住拖动画出轮廓，松开后自动校直直线、平滑曲线并闭合">自由手绘</button>
+        </div>
+        <label class="check-row small board-snap">
+          <input type="checkbox" id="boardSnap" checked>
+          <span class="checkmark"></span>
+          <span>吸附网格</span>
+        </label>
+        <span class="board-spacer"></span>
+        <button type="button" id="btnBoardUndo" class="mini-btn">
+          <svg class="icon"><use href="#i-undo"/></svg>撤销一步
+        </button>
+        <button type="button" id="btnBoardClear" class="mini-btn">
+          <svg class="icon"><use href="#i-trash"/></svg>清空
+        </button>
+      </div>
+
+      <div class="board-stage" id="boardStage">
+        <canvas id="boardCanvas" aria-label="木板形状画板"></canvas>
+      </div>
+
+      <div class="board-row">
+        <label class="field board-name-field">
+          <span class="field-label">形状名称</span>
+          <input id="boardName" class="text-input" type="text" maxlength="12" spellcheck="false" placeholder="给形状起个名字">
+        </label>
+        <span class="board-meta" id="boardMeta">还没有顶点</span>
+      </div>
+
+      <p class="board-tip" id="boardTip">单击画布添加顶点（至少 3 个），首尾自动相连。</p>
+    </div>
+    <div class="modal-foot">
+      <button class="ghost-btn" id="btnBoardCancel">取消</button>
+      <button class="play-btn" id="btnBoardSave">
+        <svg class="icon"><use href="#i-check"/></svg>保存到形状库
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="confirmModal">
+  <div class="modal modal-confirm">
+    <div class="modal-head">
+      <h2 id="confirmTitle">确认操作</h2>
+    </div>
+    <div class="modal-body">
+      <p id="confirmText" class="confirm-text"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="ghost-btn" id="confirmCancel">取消</button>
+      <button class="danger-btn" id="confirmOk">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- PS 风格拾色器（v1.6）：饱和度/明度方块 + 色相条 + HEX / RGB 输入 + 新旧色对比 + 常用色 -->
+<div class="modal-overlay hidden" id="colorPickerModal">
+  <div class="modal modal-cp">
+    <div class="modal-head">
+      <div>
+        <h2 id="cpTitle">选择颜色</h2>
+        <p class="modal-sub" id="cpSub">拖动方块和色相条，或直接输入 HEX / RGB</p>
+      </div>
+      <button class="icon-btn modal-close" id="cpClose" title="取消">
+        <svg class="icon"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="modal-body cp-body">
+      <div class="cp-main">
+        <canvas class="cp-sv" id="cpSV" width="600" height="380" aria-label="饱和度与明度"></canvas>
+        <canvas class="cp-hue" id="cpHue" width="600" height="32" aria-label="色相"></canvas>
+        <span class="cp-hsv" id="cpHsv">H 0° · S 0% · V 0%</span>
+      </div>
+      <div class="cp-side">
+        <div class="cp-preview" title="左：原颜色　右：新颜色">
+          <div id="cpOld"></div>
+          <div id="cpNew"></div>
+        </div>
+        <label class="field cp-field">
+          <span class="field-label">HEX</span>
+          <input id="cpHex" class="text-input" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="十六进制颜色">
+        </label>
+        <div class="field cp-field">
+          <span class="field-label">RGB</span>
+          <div class="cp-rgb">
+            <input id="cpR" class="text-input" type="number" min="0" max="255" step="1" aria-label="红 R">
+            <input id="cpG" class="text-input" type="number" min="0" max="255" step="1" aria-label="绿 G">
+            <input id="cpB" class="text-input" type="number" min="0" max="255" step="1" aria-label="蓝 B">
+          </div>
+        </div>
+      </div>
+      <div class="cp-presets-wrap">
+        <span class="field-label">常用色</span>
+        <div class="swatches cp-presets" id="cpPresets"></div>
+      </div>
+    </div>
+    <div class="modal-foot cp-foot">
+      <button type="button" class="ghost-btn hidden" id="cpDelete">移除此颜色</button>
+      <span class="cp-spacer"></span>
+      <button type="button" class="ghost-btn" id="cpCancel">取消</button>
+      <button type="button" class="play-btn" id="cpOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/matter.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/render.js"></script>
+<script src="js/playtest.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>
