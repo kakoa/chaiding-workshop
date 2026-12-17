@@ -20,6 +20,7 @@
   const OUT_MS = 340;         /* 采集器消失动画时长 */
   const IN_MS = 260;          /* 新采集器出现动画时长 */
   const FLY_MS = 360;         /* 钉子飞入槽位的时长 */
+  const STASH_IN_MS = 280;    /* 道具②把额外槽钉子移入「暂存额外槽」的动画时长（期间暂存钉子还不飞向采集器） */
   const DEFAULT_VP = { w: 960, h: 720 };
 
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -336,7 +337,7 @@
     return pickFromPool(list, exclude);
   }
 
-  /* 场上还没被收掉的各色钉子数：棋盘 + 采集器槽（已集满正在消失的不算）+ 额外槽 + 飞行中 + 暂存 */
+  /* 场上还没被收掉的各色钉子数：棋盘 + 采集器槽（已集满正在消失的不算）+ 额外槽 + 暂存额外槽 + 飞行中 + 暂存 */
   function remainingColorCounts(s) {
     const counts = {};
     const add = function (color, n) { if (color) counts[color] = (counts[color] || 0) + (n || 1); };
@@ -346,6 +347,7 @@
       for (const t of c.slots) add(t.color, 1);
     }
     for (const t of s.extras) if (t) add(t.color, 1);
+    if (s.stash) for (const t of s.stash.nails) add(t.color, 1);
     for (const f of s.flights) add(f.color, 1);
     for (const t of s.pending) add(t.color, 1);
     return counts;
@@ -545,6 +547,32 @@
     flushPending(s);
   }
 
+  /* 暂存额外槽（使用「清理额外槽」道具后出现的新一排额外插槽）里的钉子转入有空位的采集器。
+   * 规则与 drainExtras 一致（findCollectorFor 选「最接近集满」的同色采集器，飞入后照常占槽、凑满 3 枚就消掉刷新）；
+   * 区别是暂存槽只进不出：每飞走一枚，暂存槽就少一格（槽数 = 钉子数），全部飞走后整排消失，只剩原本的 5 格额外采集槽。
+   * 刚用道具后的 STASH_IN_MS 内暂不转出（等钉子先「移入」暂存槽）。 */
+  function drainStaging(s) {
+    const st = s.stash;
+    if (!st || !st.nails.length) return;
+    if (st.t < STASH_IN_MS) return;
+    const L = layout(s.vp, st.nails.length);
+    const remain = [];
+    let any = false;
+    for (let i = 0; i < st.nails.length; i++) {
+      const t = st.nails[i];
+      const ci = findCollectorFor(s, t.color);
+      if (ci < 0) { remain.push(t); continue; }
+      const p = L.stashSlot[i] || L.stashSlot[L.stashSlot.length - 1];
+      const slot = s.collectors[ci].slots.length + inboundTo(s, ci);
+      startFlight(s, { color: t.color, x0: p.x, y0: p.y, kind: 'collector', ci: ci, slot: slot, dur: 320 });
+      any = true;
+    }
+    if (any) {
+      st.nails = remain;
+      if (!st.nails.length) s.stash = null;
+    }
+  }
+
   function respawnCollector(s, ci) {
     const c = s.collectors[ci];
     /* 新颜色由控制器决定（未配置规则时与原逻辑一致：避开旧颜色和另一只采集器的颜色） */
@@ -554,6 +582,7 @@
     c.animT = 0;
     c.bornSeq = nextBornSeq();
     drainExtras(s);
+    drainStaging(s);
   }
 
   /* 阶段推进：当前阶段的钉子全部拔完后进入下一阶段（更新「阶段 k」指示并给出提示） */
@@ -603,6 +632,7 @@
   function collectionsSettled(s) {
     if (s.flights.length || s.pending.length) return false;
     for (const t of s.extras) if (t) return false;
+    if (s.stash && s.stash.nails.length) return false;
     for (const c of s.collectors) {
       if (c.phase !== 'idle' || c.slots.length >= COLLECTOR_SLOTS) return false;
     }
@@ -629,6 +659,17 @@
     for (const t of s.extras) {
       if (t && t.popT > 0) t.popT = Math.max(0, t.popT - dt / 1000);
     }
+    if (s.stash) {
+      if (s.stash.t < STASH_IN_MS) {
+        s.stash.t = Math.min(STASH_IN_MS, s.stash.t + dt);
+        if (s.stash.t >= STASH_IN_MS) {
+          for (const t of s.stash.nails) t.popT = 0.2;   /* 移入落位后的弹入 */
+        }
+      }
+      for (const t of s.stash.nails) {
+        if (t.popT > 0) t.popT = Math.max(0, t.popT - dt / 1000);
+      }
+    }
     for (let i = s.flights.length - 1; i >= 0; i--) {
       const f = s.flights[i];
       f.t += dt;
@@ -637,9 +678,10 @@
         onFlightDone(s, f);
       }
     }
-    /* 飞行途中采集器可能刷新成了额外槽里同色钉子（或刚飞进额外槽的钉子）的颜色，
-     * 所以每帧兜一次：额外槽里同色钉子只要有采集器收就立刻飞过去，不会残留 */
+    /* 飞行途中采集器可能刷新成了额外槽 / 暂存额外槽里同色钉子的颜色，
+     * 所以每帧兜一次：额外槽、暂存槽里同色钉子只要有采集器收就立刻飞过去，不会残留 */
     drainExtras(s);
+    drainStaging(s);
     flushPending(s);
   }
 
@@ -786,13 +828,17 @@
       /* 采集玩法（采集器颜色在钉子建好后由控制器生成，见 assignNailColors / initCollectors） */
       collectors: [],
       extras: new Array(EXTRA_SLOTS).fill(null),
+      /* 暂存额外槽（道具②「清理额外槽」）：null 或 { nails: [{ color, popT, from }], t }
+       * 原额外槽里的钉子原样移进来；槽数 = nails.length（最多 EXTRA_SLOTS = 5），整排居中画在原额外槽下方；
+       * t 是「移入」动画计时（STASH_IN_MS 后暂存钉子才允许飞向同色采集器；from = 原额外槽下标，仅供移入动画取起点） */
+      stash: null,
       flights: [],
       pending: [],
       shakeT: 0,
       hint: null,
       stages: [],
       stageNow: 0,
-      /* 道具（每局各 1 次）：reroll 随机重排盘上钉子颜色 / clear 清空 5 个额外采集槽 / shrink 钉子缩小为 1/2 */
+      /* 道具（每局各 1 次）：reroll 随机重排盘上钉子颜色 / clear 把额外采集槽的钉子移到暂存额外槽 / shrink 钉子缩小为 1/2 */
       tools: { reroll: 1, clear: 1, shrink: 1 },
       clearInfo: null,
       nailShrink: false,
@@ -1172,7 +1218,7 @@
     return null;
   };
 
-  /* 「钉子缩小」道具的效果只维持到下一枚钉子离开棋盘：拔掉 / 自动回收 / 被道具清掉任意一枚钉子后，
+  /* 「钉子缩小」道具的效果只维持到下一枚钉子离开棋盘：拔掉 / 随板自动回收任意一枚钉子后，
    * 其余还钉在棋盘上的钉子立刻恢复原来的大小（ns.r = ns.r0），效果结束。 */
   function expireShrink(s) {
     if (!s || !s.nailShrink) return false;
@@ -1364,10 +1410,10 @@
     return true;
   };
 
-  /* 收尾：棋盘上的钉子全部拔完、没有飞行中的钉子时，如果额外采集槽里还残留着钉子，
-   * 而场上的采集器都收不了（正常流程里每种颜色的总数是 3 的倍数，额外槽只会以 3 枚同色的形式残留；
-   * 用了「清理额外槽」道具后各色总数可能不再是 3 的倍数，残留的形态会更多），
-   * 就把一只采集器换成残留最多的颜色，让额外槽里的钉子飞进去（凑满 3 枚就消掉并刷新）——
+  /* 收尾：棋盘上的钉子全部拔完、没有飞行中的钉子时，如果额外采集槽或暂存额外槽里还残留着钉子，
+   * 而场上的采集器都收不了（正常流程里每种颜色的总数是 3 的倍数，残留的是凑不满一组的同色钉子；
+   * 「清理额外槽」道具只是把钉子原样挪进暂存额外槽，不改变各色总数），
+   * 就把一只采集器换成残留最多的颜色，让这些钉子飞进去（凑满 3 枚就消掉并刷新）——
    * 保证最后一枚钉子一定是「放进采集器刚好把采集器填满」然后过关，不会卡在收尾阶段。 */
   function rescueExtras(s) {
     if (s.ended) return;
@@ -1381,6 +1427,12 @@
       cnt[t.color] = (cnt[t.color] || 0) + 1;
       total += 1;
     }
+    if (s.stash) {
+      for (const t of s.stash.nails) {
+        cnt[t.color] = (cnt[t.color] || 0) + 1;
+        total += 1;
+      }
+    }
     if (!total) return;
     /* 残留最多的颜色（并列时按颜色表顺序） */
     let color = null, best = 0;
@@ -1389,7 +1441,7 @@
       if ((cnt[cc] || 0) > best) { best = cnt[cc]; color = cc; }
     }
     if (!color) return;
-    /* 已有同色且有容量的采集器：正常流程（drainExtras）会收走，不用救 */
+    /* 已有同色且有容量的采集器：正常流程（drainExtras / drainStaging）会收走，不用救 */
     for (let ci = 0; ci < s.collectors.length; ci++) {
       const c = s.collectors[ci];
       if (c.color === color && c.phase !== 'out' && collectorCapacity(s, ci) > 0) return;
@@ -1417,7 +1469,8 @@
     c.animT = 0;
     c.bornSeq = nextBornSeq();
     drainExtras(s);
-    showHint(s, '额外采集槽的 ' + best + ' 枚' + colorName(color) + '钉子飞进了新采集器', false, 1800);
+    drainStaging(s);
+    showHint(s, '额外槽的 ' + best + ' 枚' + colorName(color) + '钉子飞进了新采集器', false, 1800);
   }
 
   /* 通关失败：五个额外采集槽全部被占满（不会再靠自动刷新采集器颜色来救场）。
@@ -1527,7 +1580,10 @@
 
   /* ---------- 采集界面的屏幕坐标布局 ---------- */
 
-  function layout(vp) {
+  /* stashCount（可选）：当前暂存额外槽里的钉子数（0 / 缺省 = 不显示暂存槽）。
+   * bottom 只算原采集区（视图适配 fitPlayView 用它，暂存槽出现时视图不重排）；
+   * hintBottom 在暂存槽出现时顺延到暂存槽（含其标签）下方，提示条画在 hintBottom + 24。 */
+  function layout(vp, stashCount) {
     const w = vp && vp.w ? vp.w : DEFAULT_VP.w;
     const cx = w / 2;
     /* 试玩 HUD 在右上角；舞台较窄（<1110px）时 HUD 可能与居中的采集器重叠，整体下移一档 */
@@ -1555,13 +1611,37 @@
     }
     /* 槽位右侧放不下「额外采集槽 n/5」标签时（窄屏手机）改放到槽位下方，并把它计入占用高度 */
     const labelBelow = ex0 + ew + 12 + 72 > w - 8;
+    const bottom = ey0 + ES + (labelBelow ? 22 : 0);
+    /* 暂存额外槽（道具②「清理额外槽」后出现的新一排额外插槽）：槽数 n = 钉子数（1～EXTRA_SLOTS），整排居中画在原额外槽下方；
+     * 原额外槽标签在下方（labelBelow）时让开它那一行；暂存槽标签右侧放不下就放到槽位下方 */
+    const n = Math.max(0, Math.min(EXTRA_SLOTS, stashCount | 0));
+    const stashY = bottom + 8;
+    let stashSlot = [];
+    let stashRect = null;
+    let stashLabelBelow = false;
+    let hintBottom = bottom;
+    if (n > 0) {
+      const sw = ES * n + EG * (n - 1);
+      const sx0 = Math.round(cx - sw / 2);
+      for (let i = 0; i < n; i++) {
+        stashSlot.push({ x: sx0 + i * (ES + EG) + ES / 2, y: stashY + ES / 2 });
+      }
+      stashRect = { x: sx0, y: stashY, w: sw, h: ES };
+      stashLabelBelow = sx0 + sw + 12 + 66 > w - 8;
+      hintBottom = stashY + ES + (stashLabelBelow ? 22 : 0);
+    }
     return {
       collectors: collectors,
       collectorSlot: collectorSlot,
       extraSlot: extraSlot,
       extrasRect: { x: ex0, y: ey0, w: ew, h: ES },
       labelBelow: labelBelow,
-      bottom: ey0 + ES + (labelBelow ? 22 : 0)
+      stashSlot: stashSlot,
+      stashRect: stashRect,
+      stashLabelBelow: stashLabelBelow,
+      stashY: stashY,
+      bottom: bottom,
+      hintBottom: hintBottom
     };
   }
 
@@ -1638,7 +1718,7 @@
   }
 
   function drawCollection(ctx, s, vp) {
-    const L = layout(vp);
+    const L = layout(vp, s.stash ? s.stash.nails.length : 0);
     const shake = s.shakeT > 0 ? Math.sin(s.shakeT * 0.075) * 5 * (s.shakeT / 420) : 0;
 
     /* 两个采集器 */
@@ -1743,6 +1823,49 @@
       }
     }
 
+    /* 暂存额外槽（使用「清理额外槽」道具后出现的新一排额外插槽）：槽数 = 钉子数，整排居中；
+     * 刚出现后的 STASH_IN_MS 内，钉子从原额外槽的位置沿弧线滑进暂存槽（落位后弹入）；
+     * 之后每有一枚飞进同色采集器，暂存槽就少一格，全部飞走后整排消失 */
+    if (s.stash && s.stash.nails.length) {
+      const st = s.stash;
+      const n = st.nails.length;
+      const intro = !s.ended && st.t < STASH_IN_MS;
+      const ik = intro ? NF.clamp(st.t / STASH_IN_MS, 0, 1) : 1;
+      const ie = 1 - Math.pow(1 - ik, 3);
+      for (let i = 0; i < n; i++) {
+        const p = L.stashSlot[i];
+        const token = st.nails[i];
+        if (intro) {
+          drawExtraSlot(ctx, p.x, p.y, 20, null, 0);
+          const fp = L.extraSlot[Math.max(0, Math.min(EXTRA_SLOTS - 1, token.from | 0))];
+          const x = fp.x + (p.x - fp.x) * ie;
+          const y = fp.y + (p.y - fp.y) * ie - Math.sin(Math.PI * ik) * 14;
+          ctx.save();
+          ctx.shadowColor = NF.rgba(token.color, .65);
+          ctx.shadowBlur = 12;
+          R.drawNail(ctx, { x: x, y: y, r: 15, color: token.color }, 1, {});
+          ctx.restore();
+        } else {
+          drawExtraSlot(ctx, p.x, p.y, 20, token, 0);
+        }
+      }
+      /* 暂存槽标签 */
+      const sr = L.stashRect;
+      ctx.save();
+      ctx.font = '600 10.5px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(214,196,170,.55)';
+      const slabel = '暂存额外槽 ' + n;
+      if (!L.stashLabelBelow) {
+        ctx.textAlign = 'left';
+        ctx.fillText(slabel, sr.x + sr.w + 12, sr.y + sr.h / 2);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.fillText(slabel, vp.w / 2, sr.y + sr.h + 11);
+      }
+      ctx.restore();
+    }
+
     /* 飞行中的钉子 */
     for (const f of s.flights) {
       const k = NF.clamp(f.t / f.dur, 0, 1);
@@ -1764,7 +1887,7 @@
       const fadeOut = h.t > h.dur - 260 ? Math.max(0, (h.dur - h.t) / 260) : 1;
       ctx.save();
       ctx.globalAlpha = Math.min(1, fadeIn * fadeOut);
-      R.chip(ctx, vp.w / 2, L.bottom + 24, h.text, {
+      R.chip(ctx, vp.w / 2, L.hintBottom + 24, h.text, {
         align: 'center', h: 24, padX: 12, radius: 12,
         bg: h.warn ? 'rgba(158,58,42,.95)' : 'rgba(30,23,16,.93)',
         fg: '#fff3e4',
@@ -1905,8 +2028,8 @@
 
   /* ---------- 道具（每局各 1 次，重置后恢复） ---------- */
 
-  /* 重排盘上钉子的颜色（「随机颜色」道具与「清理额外槽」的兜底共用）。
-   * 仍然保证「每色 3 枚一组」：base 是盘外已经确定的各色钉子数（采集器槽里 / 额外槽里 / 飞行中 / 暂存），
+  /* 重排盘上钉子的颜色（「随机颜色」道具）。
+   * 仍然保证「每色 3 枚一组」：base 是盘外已经确定的各色钉子数（采集器槽里 / 额外槽里 / 暂存额外槽里 / 飞行中 / 暂存），
    * 每种颜色还差几枚凑成 3 的倍数，就优先从盘上钉子（所在阶段颜色池包含该颜色）里随机挑出补上；
    * 剩下的钉子再按阶段从前往后用 stream 方式 3 枚一组随机分配。有颜色数量限制时只用所在阶段的颜色池。
    * 空槽采集器当前的颜色会优先排进一组 3 枚（避免重排后盘上一种采集器颜色都没有、整局卡死）；
@@ -1991,82 +2114,41 @@
       for (const t of c.slots) addBase(t.color, 1);
     }
     for (const t of s.extras) if (t) addBase(t.color, 1);
+    if (s.stash) for (const t of s.stash.nails) addBase(t.color, 1);
     for (const f of s.flights) addBase(f.color, 1);
     for (const t of s.pending) addBase(t.color, 1);
     return rerollBoardColors(s, base);
   }
 
-  /* 道具②：清空 5 个额外采集槽（连同正飞往额外槽的钉子一起清掉）。
-   * 清掉的钉子直接消失。为了让「每色 3 枚一组、最后一枚刚好填满最后一只采集器」的保证在用过道具后依然成立：
-   * - 某种颜色清掉了 e 枚（e % 3 ≠ 0）时，盘上这种颜色剩下的钉子也凑不成 3 枚一组了，
-   *   顺手把盘上同色的 (3 - e % 3) % 3 枚零头也清掉（e % 3 == 0 的颜色不用动，盘上的照常保留）；
-   * - 盘上同色钉子不够清（极少见：这种颜色还有钉子在飞往采集器的途中 / 暂存区 / 已经收进槽里），
-   *   就退回「清理 + 自动重排盘上颜色」：按盘外已落定的钉子把盘上颜色补齐成 3 枚一组；
-   * 这样用过清理道具后，剩下的钉子仍然每种颜色都是 3 的倍数，总钉子数仍是 3 的倍数。 */
+  /* 道具②：把 5 个额外采集槽里的钉子原样移到下方新出现的「暂存额外槽」（最多 5 格），不消除任何钉子。
+   * - 原额外采集槽立刻清空，之后新取的异色钉子照常放进原来的 5 格额外槽；
+   * - 暂存额外槽的槽数 = 里面钉子的枚数（移入几枚就出现几格，最多 5 格），整排居中画在原额外槽下方；
+   * - 暂存槽里的钉子只进不出：等上方出现同色采集器时自动飞进去（照常占槽，凑满 3 枚就消掉并刷新颜色）；
+   *   每飞走一枚，暂存槽就少一格，全部飞走后整排消失，只剩原本的 5 格额外采集槽；
+   * - 钉子只是换了位置，没有增减，所以「每色 3 枚一组」的数量不变，不需要清零头 / 重排盘上颜色；
+   * - 正在飞往额外槽的钉子不归这个道具管：额外槽清空后它们照常落进原来的额外槽。
+   * 返回 false（不消耗）的条件：额外槽里一枚钉子都没有。 */
   function toolClearExtras(s) {
-    const cleared = {};
-    let any = false;
-    const addCleared = function (color) { if (color) cleared[color] = (cleared[color] || 0) + 1; };
+    const moved = [];
     for (let i = 0; i < s.extras.length; i++) {
-      if (s.extras[i]) { addCleared(s.extras[i].color); s.extras[i] = null; any = true; }
+      const t = s.extras[i];
+      if (!t) continue;
+      moved.push({ color: t.color, popT: 0, from: i });
+      s.extras[i] = null;
     }
-    for (let i = s.flights.length - 1; i >= 0; i--) {
-      if (s.flights[i].kind === 'extra') { addCleared(s.flights[i].color); s.flights.splice(i, 1); any = true; }
-    }
-    if (!any) return false;
+    if (!moved.length) return false;
     s.shakeT = 0;
-    flushPending(s);
-    /* 盘上同色零头：还要再清掉几枚 */
-    const trims = [];
-    let needTrim = 0;
-    for (let i = 0; i < NF.NAIL_COLORS.length; i++) {
-      const c = NF.NAIL_COLORS[i];
-      const e = cleared[c] || 0;
-      const r = (COLLECTOR_SLOTS - (e % COLLECTOR_SLOTS)) % COLLECTOR_SLOTS;
-      if (r > 0) { trims.push({ color: c, n: r }); needTrim += r; }
-    }
-    const board = [];
-    for (const ns of s.nails) if (!ns.removed) board.push(ns);
-    let canTrim = board.length >= needTrim;
-    if (canTrim) {
-      for (const tr of trims) {
-        let have = 0;
-        for (const ns of board) if (ns.color === tr.color) have += 1;
-        if (have < tr.n) { canTrim = false; break; }
-      }
-    }
-    const info = { cleared: cleared, trimmed: [], rerolled: false };
-    if (canTrim) {
-      for (const tr of trims) {
-        const cands = board.filter(function (ns) { return ns.color === tr.color; });
-        shuffleArr(cands);
-        for (let i = 0; i < tr.n; i++) detachNail(s, cands[i]);
-        info.trimmed.push({ color: tr.color, n: tr.n });
+    if (s.stash && s.stash.nails.length) {
+      /* 防御：道具每局只有 1 次，正常不会走到这里；若已有暂存槽就把钉子并进去（保持每格一枚） */
+      for (const t of moved) {
+        t.from = -1;
+        s.stash.nails.push(t);
       }
     } else {
-      /* 兜底：按盘外已落定的钉子（采集器槽 + 飞行中 + 暂存）重排盘上颜色。
-       * 先把盘上随机清掉 (盘上 + 盘外) % 3 枚，让剩余总数回到 3 的倍数，再补齐 + 3 枚一组分组 */
-      const fixed = {};
-      const addFixed = function (color) { if (color) fixed[color] = (fixed[color] || 0) + 1; };
-      let fixedTotal = 0;
-      for (const c of s.collectors) {
-        if (c.phase === 'out') continue;
-        for (const t of c.slots) { addFixed(t.color); fixedTotal += 1; }
-      }
-      for (const f of s.flights) { addFixed(f.color); fixedTotal += 1; }
-      for (const t of s.pending) { addFixed(t.color); fixedTotal += 1; }
-      let drop = (board.length + fixedTotal) % COLLECTOR_SLOTS;
-      if (drop > 0) {
-        shuffleArr(board);
-        for (let i = 0; i < drop; i++) {
-          detachNail(s, board[i]);
-          info.trimmed.push({ color: board[i].color, n: 1 });
-        }
-      }
-      info.rerolled = true;
-      rerollBoardColors(s, fixed);
+      s.stash = { nails: moved, t: 0 };
     }
-    s.clearInfo = info;
+    s.clearInfo = { moved: moved.length };
+    flushPending(s);
     return true;
   }
 
@@ -2108,18 +2190,9 @@
     } else if (id === 'clear') {
       ok = toolClearExtras(s);
       if (ok) {
-        const info = s.clearInfo || { trimmed: [], rerolled: false };
-        msg = '道具：额外采集槽已清空';
-        hint = '道具：额外采集槽已清空';
-        if (info.rerolled) {
-          msg += '（盘上颜色已自动重排，补齐成每色 3 枚一组）';
-          hint = '道具：额外槽已清空（盘上颜色已自动重排）';
-        } else if (info.trimmed.length) {
-          const parts = info.trimmed.map(function (x) { return colorName(x.color) + ' ' + x.n + ' 枚'; });
-          const total = info.trimmed.reduce(function (a, x) { return a + x.n; }, 0);
-          msg += '（同时清掉盘上同色零头：' + parts.join('、') + '，保持每色 3 枚一组）';
-          hint = '道具：额外槽已清空（盘上同色零头也清掉 ' + total + ' 枚）';
-        }
+        const n = (s.clearInfo && s.clearInfo.moved) || 0;
+        msg = '道具：额外采集槽里的 ' + n + ' 枚钉子已移到新出现的暂存额外槽（上方出现同色采集器时会自动飞进去）';
+        hint = '道具：' + n + ' 枚钉子移到了暂存额外槽（同色采集器出现时自动飞入）';
       } else {
         msg = '额外采集槽里没有钉子';
       }
